@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fantomas — Cisco FTD rule-set migration</title>
+<style>
+  :root{
+    --bg:#0d1420; --panel:#131c2b; --panel2:#18232f; --ink:#e7eef5;
+    --muted:#8aa0b4; --line:#243446; --cyan:#0bb3a0; --cyan2:#16d6bf;
+    --amber:#e0a73a; --red:#d9534f; --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;font-size:15px}
+  a{color:var(--cyan2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{font-family:var(--mono);font-size:.88em;background:#0a1018;padding:.12em .4em;
+    border-radius:4px;color:#c9e8e2;border:1px solid var(--line)}
+  pre{background:#0a1018;border:1px solid var(--line);border-radius:8px;padding:16px;
+    overflow:auto;font-family:var(--mono);font-size:13px;line-height:1.5}
+  pre code{background:none;border:none;padding:0;color:#c9d6e0}
+  .layout{display:flex;min-height:100vh}
+  /* sidebar */
+  aside{width:264px;flex:0 0 264px;background:var(--panel);border-right:1px solid var(--line);
+    position:sticky;top:0;height:100vh;overflow:auto;padding:28px 0}
+  .brand{padding:0 24px 20px;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .brand h1{font-size:22px;margin:0;letter-spacing:.5px}
+  .brand .mask{color:var(--cyan)}
+  .brand p{margin:6px 0 0;font-size:12px;color:var(--muted)}
+  nav a{display:block;padding:7px 24px;color:var(--muted);font-size:14px;border-left:2px solid transparent}
+  nav a:hover{color:var(--ink);text-decoration:none;background:var(--panel2)}
+  nav a.sec{margin-top:14px;color:var(--cyan);font-size:11px;letter-spacing:1.2px;
+    text-transform:uppercase;font-weight:600;pointer-events:none}
+  /* content */
+  main{flex:1;max-width:860px;margin:0 auto;padding:48px 56px 120px}
+  h2{font-size:27px;margin:48px 0 4px;padding-top:14px;border-top:1px solid var(--line)}
+  h2:first-of-type{border-top:none;margin-top:0;padding-top:0}
+  h3{font-size:18px;margin:28px 0 6px;color:#cfe0ee}
+  .eyebrow{color:var(--cyan);font-size:12px;letter-spacing:1.6px;text-transform:uppercase;font-weight:600}
+  .lead{font-size:18px;color:#cdd9e4}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:var(--cyan)}
+  .note{border-left:3px solid var(--cyan);background:var(--panel);padding:12px 16px;
+    border-radius:0 8px 8px 0;margin:16px 0}
+  .warn{border-left:3px solid var(--amber);background:#1c1a12;padding:12px 16px;
+    border-radius:0 8px 8px 0;margin:16px 0}
+  .pill{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 8px;
+    border:1px solid var(--line);border-radius:20px;color:var(--cyan2);background:#0a1018}
+  .hero{background:linear-gradient(135deg,#101b2a,#0a1018);border:1px solid var(--line);
+    border-radius:14px;padding:34px;margin-bottom:10px}
+  .hero h2{border:none;margin:0 0 8px;font-size:32px;padding:0}
+  .flow{font-family:var(--mono);font-size:12.5px;color:#9fc6bf;white-space:pre;line-height:1.4}
+  footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);
+    color:var(--muted);font-size:13px}
+  @media(max-width:880px){
+    aside{display:none}
+    main{padding:28px 20px 80px}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="brand">
+      <h1>Fan<span class="mask">tomas</span></h1>
+      <p>Cisco FTD rule-set migration</p>
+    </div>
+    <nav>
+      <a class="sec">Overview</a>
+      <a href="#what">What it does</a>
+      <a href="#scope">Scope &amp; boundaries</a>
+      <a href="#model-flow">Migration model</a>
+      <a class="sec">Reference</a>
+      <a href="#prereqs">Prerequisites</a>
+      <a href="#workflow">Workflow</a>
+      <a href="#policy">Policy format</a>
+      <a href="#zones">Zone resolution</a>
+      <a class="sec">Background</a>
+      <a href="#design">Design notes</a>
+      <a href="#fdm">What FDM lost</a>
+      <a class="sec">Project</a>
+      <a href="#install">Install &amp; build</a>
+      <a href="#status">Status</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="hero">
+      <div class="eyebrow">ensecnet · on-prem tooling</div>
+      <h2>Fantomas</h2>
+      <p class="lead">Lift a policy off one Cisco FTD, slip it onto another —
+      objects, access rules, NAT and site-to-site VPN — re-resolving security
+      zones on the target by subnet.</p>
+      <p><span class="pill">FDM REST API</span> <span class="pill">Python · FastAPI</span>
+      <span class="pill">Apache 2.0</span> <span class="pill">on-prem · localhost:7777</span></p>
+    </div>
+
+    <h2 id="what">What it does</h2>
+    <p>Migrating firewall <strong>rules</strong> between two FTD boxes is painful.
+    Cisco's own mechanisms don't make it easy: backups are model- and
+    version-locked (a <code>1120 / 6.4</code> backup will not restore onto a
+    <code>1230 / 7.7</code>), and the config-export format is tied to
+    box-specific object IDs and schema versions. There is no clean
+    <em>"take the rule-set from box A and put it on box B."</em></p>
+    <p>Fantomas fills exactly that gap. It reads the rule-set from a source over
+    the FDM REST API, models it in a portable format, re-resolves the target's
+    zones by subnet, and pushes the rebuilt rule-set onto the target.</p>
+
+    <h2 id="scope">Scope &amp; boundaries</h2>
+    <p>Fantomas migrates the <strong>rule-set that sits on top of a zoned
+    firewall</strong>. It does not build the box's foundations — you do that by
+    hand, the way you build the walls of a house before hanging anything on them.</p>
+    <table>
+      <tr><th>Migrated (the wallpaper)</th><th>Not migrated (the walls)</th></tr>
+      <tr><td>network objects &amp; groups</td><td>interfaces, IP addressing, <code>nameif</code></td></tr>
+      <tr><td>port objects &amp; groups</td><td>security zone <em>definitions</em> + bindings</td></tr>
+      <tr><td>access rules</td><td>routing, DNS, NTP, syslog, hostname</td></tr>
+      <tr><td>NAT (manual + auto)</td><td>management access, certificates</td></tr>
+      <tr><td>site-to-site VPN, IKE, IPSec</td><td>anything tied to box identity / hardware</td></tr>
+    </table>
+    <div class="note">The split is intentional and hard-won. Foundation items are
+    tied to the box's hardware, cabling and identity; they cannot be blindly
+    copied, and the FTD deployment engine refuses to deploy them piecemeal over
+    the API. Fantomas leaves the walls to you and migrates the wallpaper.</div>
+
+    <h2 id="model-flow">Migration model</h2>
+    <pre class="flow">  SOURCE FTD                  ensecnet-policy/v1               TARGET FTD
+ +-----------+   export    +----------------------+  import  +-----------+
+ | objects   | ----------> | objects / groups     | -------> | objects   |
+ | rules     |   (API)     | ports / port-groups  |   (API)  | rules     |
+ | NAT       |             | zones (subnet match) |          | NAT       |
+ | S2S VPN   |             | access_rules / nat   |          | S2S VPN   |
+ | zones ----+--+          | s2s / ike / ipsec    |       +--+- zones    |
+ +-----------+  |          +----------------------+       |  +-----------+
+                |                                          |
+                +----- matched by SUBNET, not by name -----+</pre>
+
+    <h2 id="prereqs">Prerequisites on the target</h2>
+    <p>Before importing, the target FTD must already have, configured by hand:</p>
+    <ul>
+      <li>interfaces with IP addressing on the <strong>subnets</strong> the
+      rule-set uses (the IPs may even be identical — it is a replacement);</li>
+      <li>security zones created and <strong>bound</strong> to those interfaces
+      (any names you like — Fantomas matches by subnet).</li>
+    </ul>
+    <div class="warn">Always take a full backup of the target box from FDM before
+    importing. The management interface is never touched — it is the box's
+    lifeline — but a backup is your safety net for everything else.</div>
+
+    <h2 id="workflow">Workflow</h2>
+    <h3>1 · Export from the source</h3>
+    <p>Enter the source address and credentials. Fantomas reads the policy over
+    the FDM REST API and produces an <code>ensecnet-policy/v1</code> YAML
+    document — downloadable, reviewable, Git-able.</p>
+    <div class="note">If the source is not reachable from the host running
+    Fantomas (a common split where the workstation reaches the target but not the
+    source), export the YAML from wherever the source <em>is</em> reachable and
+    upload the file.</div>
+    <h3>2 · Review the model</h3>
+    <p>The YAML is human-readable — verify objects, rules, NAT and tunnels are
+    what you expect. This is your reviewable, version-controlled artifact.</p>
+    <h3>3 · Resolve zones against the target</h3>
+    <p>Fantomas inspects the target (interface → subnet → zone) and matches each
+    source zone to the target zone carrying the same subnet. Subnets with no
+    match are reported, not guessed.</p>
+    <h3>4 · Import to the target</h3>
+    <p>Objects, groups, ports, rules, NAT and VPN are pushed over the API,
+    referencing the zones that already exist there. Because the zones are real
+    (not empty), the deployment validates and completes.</p>
+
+    <h2 id="policy">Policy format — <code>ensecnet-policy/v1</code></h2>
+    <p>A single, flat, explicit YAML document: names instead of box-specific IDs,
+    zones as subnet-matched references rather than definitions, and no secrets.
+    Diff-able and Git-able by design.</p>
+    <pre><code>schema: ensecnet-policy/v1
+meta:   {source_box: 10.10.5.250, source_version: "6.4.0.18", ...}
+
+network_objects:  [{name, subtype, value}]
+network_groups:   [{name, members:[...]}]
+tcp_ports / udp_ports: [{name, port, protocol}]
+port_groups:      [{name, members:[...]}]
+zones:            [{name, match_subnets:[...]}]   # references, not definitions
+access_rules:     [{name, action, log, source_zones, dest_zones,
+                    source_networks, dest_networks, dest_ports, ...}]
+nat_rules:        [{name, kind, nat_type, source_zone, dest_zone, ...}]
+s2s_tunnels:      [{name, peer, local_nets, remote_nets, ike_policy,
+                    ipsec_proposal, psk: "__SET_ON_TARGET__"}]
+ike_policies / ipsec_proposals: [...]</code></pre>
+    <table>
+      <tr><th>Rule</th><th>Why</th></tr>
+      <tr><td>Names, not IDs</td><td>references resolve to the target's real IDs — portable between boxes</td></tr>
+      <tr><td>Zones by subnet</td><td>zone definitions belong to the foundation; the model only references them</td></tr>
+      <tr><td>No secrets</td><td>PSKs, certs and passwords are never exported; a placeholder is left where one is structurally required</td></tr>
+      <tr><td>Versioned</td><td>the <code>schema</code> field pins the format so it can evolve safely</td></tr>
+    </table>
+
+    <h2 id="zones">Zone resolution by subnet</h2>
+    <p>A zone is bound to an interface, and that interface carries an IP subnet.
+    Between two boxes the zone <em>name</em> may differ, the physical <em>port</em>
+    may differ — but the <strong>subnet</strong> is the invariant.</p>
+    <pre class="flow">BOX A (.250)                         BOX B (.242)
+  zone "web_inside" -> Eth1/3          zone "DMZ_WEB" -> Eth1/5
+  Eth1/3 = 192.168.10.1/24             Eth1/5 = 192.168.10.1/24   &lt;- same subnet
+
+  => matched:  web_inside  ==  DMZ_WEB      (subnet 192.168.10.0/24)
+  => rules referencing web_inside are re-pointed to DMZ_WEB</pre>
+    <p>If a source subnet has no match on the target, Fantomas reports it rather
+    than silently creating an empty zone — which would fail the deploy anyway.</p>
+
+    <h2 id="design">Design notes</h2>
+    <p>Three approaches to box-to-box migration were tried and rejected:</p>
+    <table>
+      <tr><th>Approach</th><th>Why it failed</th></tr>
+      <tr><td>Restore a backup A → B</td><td>backups are locked to model + version + schema (<code>1120/6.4/24</code> ≠ <code>1230/7.7/89</code>); restore rejects the mismatch</td></tr>
+      <tr><td>Edit the binary backup</td><td>config lives in a Neo4j graph DB (binary store + Lucene indexes) inside an integrity-checked archive — not editable text</td></tr>
+      <tr><td>Rebuild foundations over the API</td><td>the deploy engine validates the whole pending state; a zone without a bound interface is an error, and interface + zone + rule can't be created atomically over piecemeal REST — deadlock</td></tr>
+    </table>
+    <p>The conclusion: foundations are not portable and must be built on the
+    target by hand. What <em>is</em> portable, and genuinely painful to recreate
+    by clicking, is the rule-set. That is Fantomas' scope.</p>
+    <h3>Why the API is the right tool</h3>
+    <p>FTD/Firepower separates the <strong>management plane</strong> from the
+    <strong>data plane</strong>. The FDM REST API runs on the management plane, so
+    it keeps answering even while a data-plane deploy is failing — which is why
+    bulk rule-set work over the API is reliable, and why the management interface
+    is never touched.</p>
+
+    <h2 id="fdm">What FDM lost from the ASA / Check Point era</h2>
+    <p>The FDM REST API access rule has <strong>no description / comment / remark
+    field</strong> and <strong>no rule sections</strong>. The per-rule annotations
+    that ASA (<code>remark</code>) and Check Point (ticket numbers, decommission
+    notes, hit-count reviews) carried are simply not stored by FDM — the only
+    context it keeps is the rule <strong>name</strong>. Fantomas preserves the
+    name; richer lifecycle annotation, if needed, would live in the YAML model,
+    outside the box.</p>
+
+    <h2 id="install">Install &amp; build</h2>
+    <pre><code># run on-prem (loopback only)
+pip install -r requirements.txt
+python run.py                 # -> http://localhost:7777
+
+# build a single Windows executable
+python build/build_exe.py     # -> dist/fantomas.exe</code></pre>
+
+    <h2 id="status">Status</h2>
+    <div class="warn"><strong>Work in progress.</strong> The policy model, the API
+    client and the subnet-based zone resolver are the core. Treat any single run
+    as something to verify against your own backups first. Always back up the
+    target box from FDM before importing.</div>
+
+    <footer>
+      Fantomas — rule-set migration for Cisco Secure Firewall (FTD).
+      Part of the ensecnet portfolio · Apache License 2.0 · © ensecnet.<br>
+      <em>The master of disguise — that nobody ever saw.</em>
+    </footer>
+  </main>
+</div>
+</body>
+</html>
