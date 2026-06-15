@@ -1,0 +1,92 @@
+# ensecnet-policy/v1 — example export (illustrative, based on a real source box)
+# Foundations (interfaces, zones, routing, DNS...) are NOT here — they are
+# prerequisites on the target. This document is only the migrated rule-set.
+
+schema: ensecnet-policy/v1
+
+meta:
+  source_box:     10.10.5.250
+  source_model:   "Cisco Firepower 1120 Threat Defense"
+  source_version: "6.4.0.18"
+  policy_name:    NGFW-Access-Policy
+  exported:       2026-06-15T22:40:00Z
+  exported_by:    fantomas/0.1
+
+network_objects:
+  - {name: INET_147.213.1.197, subtype: HOST,    value: 147.213.1.197}
+  - {name: IP_147.213.1.1,     subtype: HOST,    value: 147.213.1.1}
+  - {name: SAV_NET,            subtype: NETWORK, value: 192.168.1.0/24}
+
+network_groups:
+  - name: SAV_SOURCES
+    members: [INET_147.213.1.197, IP_147.213.1.1]
+
+tcp_ports:
+  - {name: HTTP-9001, port: "9001", protocol: TCP}
+  - {name: HTTP-9002, port: "9002", protocol: TCP}
+
+port_groups: []
+
+# zones are references + subnet hints — the target zones must already exist
+zones:
+  - {name: outside_zone, match_subnets: ["0.0.0.0/0"]}
+  - {name: web_dmz,      match_subnets: ["192.168.10.0/24"]}
+  - {name: mail_dmz,     match_subnets: ["192.168.20.0/24"]}
+
+access_rules:
+  - name: WebMail-FROM-outside
+    action: PERMIT
+    log: LOG_BOTH
+    enabled: true
+    position: 1
+    source_zones: [outside_zone]
+    dest_zones:   [web_dmz]
+    source_networks: []
+    dest_networks:   [INET_147.213.1.197]
+    source_ports: []
+    dest_ports:   [HTTP-9001, HTTP-9002]
+
+  - name: SMTP-FROM-SAV
+    action: PERMIT
+    log: LOG_FLOW_START
+    enabled: true
+    position: 2
+    source_zones: [outside_zone]
+    dest_zones:   [mail_dmz]
+    source_networks: [SAV_SOURCES]
+    dest_networks:   []
+    source_ports: []
+    dest_ports:   []
+
+  - name: DENY-ANY
+    action: DENY
+    log: LOG_BOTH
+    enabled: true
+    position: 99
+    source_zones: []
+    dest_zones:   []
+
+nat_rules:
+  - name: InsideOutsideNatRule
+    kind: manual
+    nat_type: DYNAMIC
+    source_zone: inside
+    dest_zone:   outside_zone
+    original_source: any-ipv4
+    translated_source: __interface__
+    enabled: true
+
+s2s_tunnels:
+  - name: IPSEC_S2S_BA_to_Zilina
+    peer: 147.213.242.250
+    local_nets:  [192.168.1.0/24]
+    remote_nets: [192.168.10.0/24]
+    ike_policy:     SHA-AES256-GROUP2
+    ipsec_proposal: AES256-SHA
+    psk: "__SET_ON_TARGET__"
+
+ike_policies:
+  - {name: SHA-AES256-GROUP2, version: IKEv1, encryption: AES256, hash: SHA, dh_group: 2, lifetime: 28800, priority: 30}
+
+ipsec_proposals:
+  - {name: AES256-SHA, version: IKEv1, encryption: [AES256], hash: [SHA]}
